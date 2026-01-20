@@ -132,63 +132,198 @@ class _AdminUpdateRequestsScreenState extends State<AdminUpdateRequestsScreen> w
     final adminNotes = update['adminNotes'];
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              placeName,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header with place name
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.purple.shade50,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             ),
-            const SizedBox(height: 8),
-            Row(
+            child: Row(
               children: [
-                const Icon(Icons.person, size: 16, color: Colors.grey),
-                const SizedBox(width: 4),
-                Text('$userName ($userEmail)', style: const TextStyle(fontSize: 12)),
+                Icon(Icons.update, color: Colors.purple.shade700, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    placeName,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.purple.shade700,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            const Text(
-              'Requested Changes:',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
+          ),
+          
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Submitter Info
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.blue.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.person, size: 12, color: Colors.blue.shade700),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Requested By',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: Colors.blue.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          userName,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (userEmail.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            userEmail,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey.shade700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  // Requested Changes
+                  Text(
+                    'Requested Changes:',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.grey.shade800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (updates['name'] != null) ...[
+                          _buildChangeItem('Name', updates['name']),
+                          const SizedBox(height: 6),
+                        ],
+                        if (updates['category'] != null) ...[
+                          _buildChangeItem('Category', updates['category']),
+                          const SizedBox(height: 6),
+                        ],
+                        if (updates['description'] != null) ...[
+                          _buildChangeItem('Description', updates['description']),
+                          const SizedBox(height: 6),
+                        ],
+                        if (updates['image'] != null) ...[
+                          _buildChangeItem('Image URL', updates['image']),
+                        ],
+                        if (updates.isEmpty)
+                          Text(
+                            'No changes specified',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  
+                  // Admin Notes
+                  if (adminNotes != null && adminNotes.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Admin Notes:',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            adminNotes,
+                            style: const TextStyle(fontSize: 11),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            if (updates['name'] != null) ...[
-              _buildChangeItem('Name', updates['name']),
-              const SizedBox(height: 4),
-            ],
-            if (updates['category'] != null) ...[
-              _buildChangeItem('Category', updates['category']),
-              const SizedBox(height: 4),
-            ],
-            if (updates['description'] != null) ...[
-              _buildChangeItem('Description', updates['description']),
-              const SizedBox(height: 4),
-            ],
-            if (updates['image'] != null) ...[
-              _buildChangeItem('Image URL', updates['image']),
-            ],
-            if (status == 'pending') ...[
-              const SizedBox(height: 16),
-              Row(
+          ),
+          
+          // Action Buttons - Fixed at bottom
+          if (status == 'pending')
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
                 children: [
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () => _reviewUpdate(update['_id'], 'approved'),
-                      icon: const Icon(Icons.check),
-                      label: const Text('Approve'),
+                      icon: const Icon(Icons.check, size: 16),
+                      label: const Text('Approve', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
                         foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
                     ),
                   ),
@@ -196,56 +331,44 @@ class _AdminUpdateRequestsScreenState extends State<AdminUpdateRequestsScreen> w
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () => _reviewUpdate(update['_id'], 'rejected'),
-                      icon: const Icon(Icons.close),
-                      label: const Text('Reject'),
+                      icon: const Icon(Icons.close, size: 16),
+                      label: const Text('Reject', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.red,
                         foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
                     ),
                   ),
                 ],
               ),
-            ],
-            if (adminNotes != null && adminNotes.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Notes: $adminNotes',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 
   Widget _buildChangeItem(String label, String value) {
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 100,
-          child: Text(
-            '$label:',
-            style: const TextStyle(
-              color: Colors.grey,
-              fontSize: 13,
-            ),
+        Text(
+          '$label:',
+          style: TextStyle(
+            color: Colors.grey.shade700,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontSize: 13),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
@@ -265,10 +388,29 @@ class _AdminUpdateRequestsScreenState extends State<AdminUpdateRequestsScreen> w
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: updates.length,
-      itemBuilder: (context, index) => _buildUpdateCard(updates[index]),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenWidth = constraints.maxWidth;
+        final isWideScreen = screenWidth > 900;
+        final isMediumScreen = screenWidth > 600 && screenWidth <= 900;
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1400),
+            child: GridView.builder(
+              padding: EdgeInsets.all(isWideScreen ? 32 : 16),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: isWideScreen ? 3 : (isMediumScreen ? 2 : 1),
+                crossAxisSpacing: 20,
+                mainAxisSpacing: 20,
+                childAspectRatio: isWideScreen ? 1.1 : (isMediumScreen ? 1.0 : 1.3),
+              ),
+              itemCount: updates.length,
+              itemBuilder: (context, index) => _buildUpdateCard(updates[index]),
+            ),
+          ),
+        );
+      },
     );
   }
 

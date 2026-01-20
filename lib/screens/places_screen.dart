@@ -103,7 +103,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
 
           return RefreshIndicator(
             onRefresh: () => placesProvider.fetchPlaces(refresh: true),
-            child: ListView.builder(
+            child: GridView.builder(
               controller: _scrollController,
               padding: EdgeInsets.fromLTRB(
                 16,
@@ -111,7 +111,12 @@ class _PlacesScreenState extends State<PlacesScreen> {
                 16,
                 MediaQuery.of(context).padding.bottom + 80,
               ),
-
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: 300,
+              ),
               itemCount:
                   placesProvider.places.length +
                   (placesProvider.hasMore ? 1 : 0),

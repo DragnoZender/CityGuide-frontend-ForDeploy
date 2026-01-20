@@ -19,7 +19,8 @@ class PlaceCard extends StatefulWidget {
   State<PlaceCard> createState() => _PlaceCardState();
 }
 
-class _PlaceCardState extends State<PlaceCard> with SingleTickerProviderStateMixin {
+class _PlaceCardState extends State<PlaceCard>
+    with SingleTickerProviderStateMixin {
   late AnimationController _favoriteController;
   late Animation<double> _favoriteAnimation;
 
@@ -83,353 +84,201 @@ class _PlaceCardState extends State<PlaceCard> with SingleTickerProviderStateMix
   }
 
   String _getValidImageUrl(String url) {
-    print('🖼️ Processing image URL for ${widget.place.name}');
-    print('   Original URL: "$url"');
-    
     if (url.isEmpty) {
-      print('   ⚠️ Empty URL, using placeholder');
       return 'https://via.placeholder.com/400x300?text=No+Image';
     }
-    
-    // If URL doesn't start with http/https, assume it's incomplete
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      // Check if it looks like a domain without protocol
       if (url.contains('.') && !url.contains(' ')) {
-        final fixedUrl = 'https://$url';
-        print('   🔧 Fixed URL: $fixedUrl');
-        return fixedUrl;
+        return 'https://$url';
       }
-      print('   ❌ Invalid URL format, using placeholder');
       return 'https://via.placeholder.com/400x300?text=Invalid+URL';
     }
-    
-    print('   ✅ Valid URL: $url');
     return url;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      child: Card(
-        elevation: 12,
-        shadowColor: Colors.black.withOpacity(0.1),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Image Section
-              Stack(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool isWeb = constraints.maxWidth > 600;
+
+        return Card(
+          elevation: 10,
+          shadowColor: Colors.black.withOpacity(0.1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(20),
-                    ),
-                    child: Container(
-                      height: 220,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            _getCategoryColor().withOpacity(0.3),
-                            _getCategoryColor().withOpacity(0.7),
-                          ],
-                        ),
-                      ),
-                      child: Image.network(
-                        _getValidImageUrl(widget.place.image),
-                        fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return Container(
-                            color: _getCategoryColor().withOpacity(0.1),
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                value: loadingProgress.expectedTotalBytes != null
-                                    ? loadingProgress.cumulativeBytesLoaded /
-                                        loadingProgress.expectedTotalBytes!
-                                    : null,
-                                color: _getCategoryColor(),
-                                strokeWidth: 3,
-                              ),
-                            ),
-                          );
-                        },
-                        errorBuilder: (context, error, stackTrace) {
-                          print('❌ Image load error for ${widget.place.name}: $error');
-                          print('   URL: ${widget.place.image}');
-                          return Container(
-                            color: _getCategoryColor().withOpacity(0.1),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  _getCategoryIcon(),
-                                  size: 64,
-                                  color: _getCategoryColor(),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  widget.place.category.toUpperCase(),
-                                  style: TextStyle(
-                                    color: _getCategoryColor(),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  
-                  // Gradient Overlay
-                  Positioned.fill(
-                    child: Container(
-                      decoration: BoxDecoration(
+                  // IMAGE SECTION
+                  Stack(
+                    children: [
+                      ClipRRect(
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(20),
                         ),
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withOpacity(0.3),
-                          ],
+                        child: SizedBox(
+                          height: 140,
+                          width: double.infinity,
+                          child: Image.network(
+                            _getValidImageUrl(widget.place.image),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) {
+                              return Container(
+                                color: _getCategoryColor().withOpacity(0.15),
+                                child: Center(
+                                  child: Icon(
+                                    _getCategoryIcon(),
+                                    size: 64,
+                                    color: _getCategoryColor(),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  
-                  // Favorite Button
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: AnimatedBuilder(
-                      animation: _favoriteAnimation,
-                      builder: (context, child) {
-                        return Transform.scale(
-                          scale: _favoriteAnimation.value,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.1),
-                                  blurRadius: 8,
-                                  spreadRadius: 2,
+
+                      // FAVORITE BUTTON
+                      Positioned(
+                        top: 12,
+                        right: 12,
+                        child: AnimatedBuilder(
+                          animation: _favoriteAnimation,
+                          builder: (_, child) {
+                            return Transform.scale(
+                              scale: _favoriteAnimation.value,
+                              child: CircleAvatar(
+                                backgroundColor: Colors.white,
+                                child: IconButton(
+                                  icon: Icon(
+                                    widget.isFavorite
+                                        ? Icons.favorite
+                                        : Icons.favorite_border,
+                                    color: widget.isFavorite
+                                        ? Colors.red
+                                        : Colors.grey,
+                                  ),
+                                  onPressed: _onFavoritePressed,
                                 ),
-                              ],
-                            ),
-                            child: IconButton(
-                              icon: Icon(
-                                widget.isFavorite ? Icons.favorite : Icons.favorite_border,
-                                color: widget.isFavorite ? Colors.red : Colors.grey.shade600,
-                                size: 24,
                               ),
-                              onPressed: _onFavoritePressed,
-                            ),
+                            );
+                          },
+                        ),
+                      ),
+
+                      // RATING
+                      Positioned(
+                        bottom: 12,
+                        left: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.7),
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                        );
-                      },
-                    ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.star,
+                                  color: Colors.amber, size: 16),
+                              const SizedBox(width: 4),
+                              Text(
+                                widget.place.averageRating.toStringAsFixed(1),
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  
-                  // Rating Badge
-                  Positioned(
-                    bottom: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.7),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
+
+                  // CONTENT
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            Icons.star,
-                            color: Colors.amber,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 4),
                           Text(
-                            widget.place.averageRating.toStringAsFixed(1),
+                            widget.place.name,
                             style: const TextStyle(
-                              color: Colors.white,
+                              fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.location_on,
+                                  size: 14, color: Colors.grey),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  widget.place.city,
+                                  style: const TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 12,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            widget.place.description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.grey.shade700,
+                              fontSize: 12,
+                              height: 1.3,
                             ),
                           ),
-                          if (widget.place.totalReviews > 0) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              '(${widget.place.totalReviews})',
+                          const SizedBox(height: 10),
+
+                          // VIEW DETAILS
+                          Container(
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'View Details',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.8),
-                                fontSize: 12,
+                                color: Colors.blue,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
                               ),
                             ),
-                          ],
+                          ),
                         ],
                       ),
                     ),
                   ),
                 ],
               ),
-              
-              // Content Section
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Title and Category
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            widget.place.name,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF2C3E50),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getCategoryColor().withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: _getCategoryColor().withOpacity(0.3),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _getCategoryIcon(),
-                                size: 12,
-                                color: _getCategoryColor(),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                widget.place.category.toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: _getCategoryColor(),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    
-                    const SizedBox(height: 8),
-                    
-                    // Location
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.location_on,
-                          color: Colors.grey.shade600,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          widget.place.city,
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                    
-                    const SizedBox(height: 12),
-                    
-                    // Description
-                    Text(
-                      widget.place.description,
-                      style: TextStyle(
-                        color: Colors.grey.shade700,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    
-                    const SizedBox(height: 16),
-                    
-                    // Action Row
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2196F3).withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.visibility,
-                                  size: 16,
-                                  color: Color(0xFF2196F3),
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'View Details',
-                                  style: TextStyle(
-                                    color: Color(0xFF2196F3),
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -7,15 +7,21 @@ import '../models/place.dart';
 
 class ApiService {
   // Auto-detect environment and set appropriate base URL
+  // static String get baseUrl {
+  //   if (kIsWeb) {
+  //     // Web environment - use localhost
+  //     return 'http://localhost:8080/api';
+  //   } else {
+  //     // Mobile environment - use IP address
+  //     return 'http://10.188.67.34:8080/api';
+  //   }
+  // }
+
   static String get baseUrl {
-    if (kIsWeb) {
-      // Web environment - use localhost
-      return 'http://localhost:8080/api';
-    } else {
-      // Mobile environment - use IP address
-      return 'http://10.188.67.34:8080/api';
-    }
-  }
+  // Production URL from Render
+  return 'https://cityguide-api.onrender.com/api';  // ← Your Render URL here
+}
+
   
   late Dio _dio;
 
@@ -23,9 +29,9 @@ class ApiService {
     print('🌐 API Base URL: $baseUrl'); // Debug logging
     _dio = Dio(BaseOptions(
       baseUrl: baseUrl,
-      connectTimeout: const Duration(seconds: 30),
-      receiveTimeout: const Duration(seconds: 30),
-      sendTimeout: const Duration(seconds: 30),
+      connectTimeout: const Duration(seconds: 90),  // Increased for Render cold starts
+      receiveTimeout: const Duration(seconds: 90),  // Increased for email sending
+      sendTimeout: const Duration(seconds: 90),     // Increased for uploads
     ));
 
     _dio.interceptors.add(InterceptorsWrapper(
@@ -87,6 +93,47 @@ class ApiService {
   }
 
   // Auth APIs
+  
+  // Send OTP for registration
+  Future<Map<String, dynamic>> sendOTP(String name, String email, String password) async {
+    try {
+      final response = await _dio.post('/auth/send-otp', data: {
+        'name': name,
+        'email': email,
+        'password': password,
+      });
+      return response.data;
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  // Verify OTP
+  Future<Map<String, dynamic>> verifyOTP(String email, String otp) async {
+    try {
+      final response = await _dio.post('/auth/verify-otp', data: {
+        'email': email,
+        'otp': otp,
+      });
+      return response.data;
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  // Resend OTP
+  Future<Map<String, dynamic>> resendOTP(String email) async {
+    try {
+      final response = await _dio.post('/auth/resend-otp', data: {
+        'email': email,
+      });
+      return response.data;
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  // Original register (kept for backward compatibility)
   Future<Map<String, dynamic>> register(String name, String email, String password) async {
     try {
       final response = await _dio.post('/auth/register', data: {
@@ -322,9 +369,12 @@ class ApiService {
     }
   }
 
-  Future<List<dynamic>> getAllPlaces() async {
+  Future<List<dynamic>> getAllPlaces({String? city, String? category}) async {
     try {
-      final response = await _dio.get('/admin/places');
+      final response = await _dio.get('/admin/places', queryParameters: {
+        if (city != null && city.isNotEmpty) 'city': city,
+        if (category != null && category.isNotEmpty) 'category': category,
+      });
       return response.data['data'];
     } catch (e) {
       throw _handleError(e);

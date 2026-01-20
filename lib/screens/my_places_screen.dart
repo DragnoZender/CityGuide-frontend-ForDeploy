@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../models/place.dart';
-import 'edit_place_screen.dart';
-import 'place_reviews_screen.dart';
+import 'property_dashboard_screen.dart';
 import 'my_update_requests_screen.dart';
 
 class MyPlacesScreen extends StatefulWidget {
@@ -157,12 +156,44 @@ class _MyPlacesScreenState extends State<MyPlacesScreen> {
                     )
                   : RefreshIndicator(
                       onRefresh: _loadMyPlaces,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _myPlaces.length,
-                        itemBuilder: (context, index) {
-                          final place = _myPlaces[index];
-                          return _buildPlaceCard(place);
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final screenWidth = constraints.maxWidth;
+                          final isWideScreen = screenWidth > 900;
+                          final isMediumScreen = screenWidth > 600 && screenWidth <= 900;
+
+                          if (isWideScreen || isMediumScreen) {
+                            // Grid layout for web
+                            return Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 1400),
+                                child: GridView.builder(
+                                  padding: EdgeInsets.all(isWideScreen ? 32 : 24),
+                                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: isWideScreen ? 3 : 2,
+                                    crossAxisSpacing: 20,
+                                    mainAxisSpacing: 20,
+                                    childAspectRatio: isWideScreen ? 0.85 : 0.75,
+                                  ),
+                                  itemCount: _myPlaces.length,
+                                  itemBuilder: (context, index) {
+                                    final place = _myPlaces[index];
+                                    return _buildPlaceCard(place);
+                                  },
+                                ),
+                              ),
+                            );
+                          } else {
+                            // List layout for mobile
+                            return ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _myPlaces.length,
+                              itemBuilder: (context, index) {
+                                final place = _myPlaces[index];
+                                return _buildPlaceCard(place);
+                              },
+                            );
+                          }
                         },
                       ),
                     ),
@@ -171,142 +202,158 @@ class _MyPlacesScreenState extends State<MyPlacesScreen> {
 
   Widget _buildPlaceCard(Place place) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
       elevation: 4,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Image
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            child: Image.network(
-              place.image,
-              width: double.infinity,
-              height: 180,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
+          // Image with rating badge
+          Stack(
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                child: Image.network(
+                  place.image,
                   width: double.infinity,
-                  height: 180,
-                  color: Colors.grey.shade300,
-                  child: const Icon(Icons.image, size: 64, color: Colors.grey),
-                );
-              },
+                  height: 160,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: double.infinity,
+                      height: 160,
+                      color: Colors.grey.shade300,
+                      child: const Icon(Icons.image, size: 48, color: Colors.grey),
+                    );
+                  },
+                ),
+              ),
+              // Rating badge
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.7),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star, size: 14, color: Colors.amber),
+                      const SizedBox(width: 4),
+                      Text(
+                        place.rating.toStringAsFixed(1),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Title
+                  Text(
+                    place.name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 8),
+                  
+                  // Category and City chips
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Chip(
+                        avatar: const Icon(Icons.category, size: 14),
+                        label: Text(
+                          place.category,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        backgroundColor: Colors.purple.shade50,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: EdgeInsets.zero,
+                      ),
+                      Chip(
+                        avatar: const Icon(Icons.location_city, size: 14),
+                        label: Text(
+                          place.city,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        backgroundColor: Colors.blue.shade50,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  
+                  // Description
+                  Text(
+                    place.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                      fontSize: 13,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           
+          // Action Buttons - Fixed at bottom
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Title and Rating
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        place.name,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+                // Dashboard Button
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final result = await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => PropertyDashboardScreen(place: place),
                         ),
-                      ),
+                      );
+                      if (result == true) {
+                        _loadMyPlaces();
+                      }
+                    },
+                    icon: const Icon(Icons.dashboard, size: 18),
+                    label: const Text('Open Dashboard', style: TextStyle(fontSize: 14)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.shade100,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.star, size: 16, color: Colors.amber),
-                          const SizedBox(width: 4),
-                          Text(
-                            place.rating.toStringAsFixed(1),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                
-                // Category and City
-                Row(
-                  children: [
-                    const Icon(Icons.category, size: 16, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Text(place.category),
-                    const SizedBox(width: 16),
-                    const Icon(Icons.location_city, size: 16, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Text(place.city),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                
-                // Description
-                Text(
-                  place.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.grey),
-                ),
-                const SizedBox(height: 16),
-                
-                // Action Buttons
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final result = await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => PlaceReviewsScreen(place: place),
-                            ),
-                          );
-                          if (result == true) {
-                            _loadMyPlaces();
-                          }
-                        },
-                        icon: const Icon(Icons.rate_review),
-                        label: const Text('Reviews'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.blue,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () async {
-                          final result = await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => EditPlaceScreen(place: place),
-                            ),
-                          );
-                          if (result == true) {
-                            _loadMyPlaces();
-                          }
-                        },
-                        icon: const Icon(Icons.edit),
-                        label: const Text('Edit'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 // Delete Button
@@ -314,11 +361,12 @@ class _MyPlacesScreenState extends State<MyPlacesScreen> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () => _confirmDelete(place),
-                    icon: const Icon(Icons.delete),
-                    label: const Text('Delete Place'),
+                    icon: const Icon(Icons.delete, size: 16),
+                    label: const Text('Delete', style: TextStyle(fontSize: 12)),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red,
                       side: const BorderSide(color: Colors.red),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),
                 ),

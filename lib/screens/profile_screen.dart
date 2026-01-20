@@ -425,12 +425,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               );
                             }
 
-                            return ListView.builder(
-                              padding: const EdgeInsets.symmetric(horizontal: 24),
-                              itemCount: filteredPlaces.length,
-                              itemBuilder: (context, index) {
-                                final place = filteredPlaces[index];
-                                return _buildFavoriteCard(context, place, placesProvider);
+                            return LayoutBuilder(
+                              builder: (context, constraints) {
+                                final screenWidth = constraints.maxWidth;
+                                final isWideScreen = screenWidth > 900;
+                                final isMediumScreen = screenWidth > 600 && screenWidth <= 900;
+
+                                if (isWideScreen || isMediumScreen) {
+                                  // Grid layout for web
+                                  return Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 1400),
+                                      child: GridView.builder(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: isWideScreen ? 32 : 24,
+                                          vertical: 16,
+                                        ),
+                                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: isWideScreen ? 3 : 2,
+                                          crossAxisSpacing: 20,
+                                          mainAxisSpacing: 20,
+                                          childAspectRatio: 3.5,
+                                        ),
+                                        itemCount: filteredPlaces.length,
+                                        itemBuilder: (context, index) {
+                                          final place = filteredPlaces[index];
+                                          return _buildFavoriteCard(context, place, placesProvider);
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                } else {
+                                  // List layout for mobile
+                                  return ListView.builder(
+                                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                                    itemCount: filteredPlaces.length,
+                                    itemBuilder: (context, index) {
+                                      final place = filteredPlaces[index];
+                                      return _buildFavoriteCard(context, place, placesProvider);
+                                    },
+                                  );
+                                }
                               },
                             );
                           },

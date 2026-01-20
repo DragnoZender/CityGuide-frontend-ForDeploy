@@ -23,6 +23,12 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
   bool _isLoadingReviews = false;
   bool _hasUserReviewed = false;
   bool _isOwner = false;
+  
+  // Pagination
+  int _currentPage = 1;
+  final int _reviewsPerPage = 5;
+  bool _hasMoreReviews = false;
+  bool _isLoadingMore = false;
 
   @override
   void initState() {
@@ -46,8 +52,18 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
     }
   }
 
-  Future<void> _loadReviews() async {
-    setState(() => _isLoadingReviews = true);
+  Future<void> _loadReviews({bool loadMore = false}) async {
+    if (loadMore) {
+      if (_isLoadingMore || !_hasMoreReviews) return;
+      setState(() => _isLoadingMore = true);
+    } else {
+      setState(() {
+        _isLoadingReviews = true;
+        _currentPage = 1;
+        _reviews = [];
+      });
+    }
+    
     try {
       final data = await _apiService.getPlaceReviews(widget.place.id);
       
@@ -55,22 +71,42 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final currentUserId = authProvider.user?.id;
       
+      final allReviews = data['reviews'] ?? [];
+      final startIndex = (_currentPage - 1) * _reviewsPerPage;
+      final endIndex = startIndex + _reviewsPerPage;
+      final paginatedReviews = allReviews.skip(startIndex).take(_reviewsPerPage).toList();
+      
       setState(() {
-        _reviews = data['reviews'] ?? [];
+        if (loadMore) {
+          _reviews.addAll(paginatedReviews);
+          _isLoadingMore = false;
+        } else {
+          _reviews = paginatedReviews;
+          _isLoadingReviews = false;
+        }
+        
         _totalReviews = data['totalReviews'] ?? 0;
         _averageRating = (data['averageRating'] ?? 0.0).toDouble();
-        _isLoadingReviews = false;
+        _hasMoreReviews = endIndex < allReviews.length;
         
         // Check if current user has already reviewed
         if (currentUserId != null) {
-          _hasUserReviewed = _reviews.any((review) => 
+          _hasUserReviewed = allReviews.any((review) => 
             review['userId'] == currentUserId
           );
         }
       });
     } catch (e) {
-      setState(() => _isLoadingReviews = false);
+      setState(() {
+        _isLoadingReviews = false;
+        _isLoadingMore = false;
+      });
     }
+  }
+  
+  void _loadMoreReviews() {
+    _currentPage++;
+    _loadReviews(loadMore: true);
   }
 
   Future<void> _showAddReviewDialog() async {
@@ -292,56 +328,65 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
   
   @override
   Widget build(BuildContext context) {
+    final isWeb = MediaQuery.of(context).size.width > 900;
+    final contentWidth = isWeb ? 900.0 : double.infinity;
+    
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 300,
+            expandedHeight: isWeb ? 400 : 300,
             pinned: true,
             backgroundColor: Colors.blue,
             foregroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
-              background: Image.network(
-                _getValidImageUrl(widget.place.image),
-                fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Container(
-                    color: Colors.grey.shade300,
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        value: loadingProgress.expectedTotalBytes != null
-                            ? loadingProgress.cumulativeBytesLoaded /
-                                loadingProgress.expectedTotalBytes!
-                            : null,
-                        color: Colors.blue,
-                        strokeWidth: 3,
-                      ),
-                    ),
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) {
-                  print('❌ Image load error for ${widget.place.name}: $error');
-                  print('   URL: ${widget.place.image}');
-                  return Container(
-                    color: Colors.grey.shade300,
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.image_not_supported,
-                          size: 64,
-                          color: Colors.grey,
+              background: Center(
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: contentWidth),
+                  child: Image.network(
+                    _getValidImageUrl(widget.place.image),
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Container(
+                        color: Colors.grey.shade300,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            value: loadingProgress.expectedTotalBytes != null
+                                ? loadingProgress.cumulativeBytesLoaded /
+                                    loadingProgress.expectedTotalBytes!
+                                : null,
+                            color: Colors.blue,
+                            strokeWidth: 3,
+                          ),
                         ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Image not available',
-                          style: TextStyle(color: Colors.grey),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) {
+                      print('❌ Image load error for ${widget.place.name}: $error');
+                      print('   URL: ${widget.place.image}');
+                      return Container(
+                        color: Colors.grey.shade300,
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.image_not_supported,
+                              size: 64,
+                              color: Colors.grey,
+                            ),
+                            SizedBox(height: 8),
+                            Text(
+                              'Image not available',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                },
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
             actions: [
@@ -349,6 +394,7 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
                 builder: (context, placesProvider, child) {
                   final isFavorite = placesProvider.isFavorite(widget.place.id);
                   return Container(
+                    margin: EdgeInsets.only(right: isWeb ? 16 : 8),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
@@ -423,16 +469,19 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
             ],
           ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            child: Center(
+              child: Container(
+                constraints: BoxConstraints(maxWidth: contentWidth),
+                child: Padding(
+                  padding: EdgeInsets.all(isWeb ? 32.0 : 20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                   // Title
                   Text(
                     widget.place.name,
-                    style: const TextStyle(
-                      fontSize: 28,
+                    style: TextStyle(
+                      fontSize: isWeb ? 32 : 28,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF2C3E50),
                     ),
@@ -483,7 +532,7 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
                   Text(
                     widget.place.description,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: isWeb ? 16 : 15,
                       height: 1.6,
                       color: Colors.grey.shade800,
                     ),
@@ -729,101 +778,192 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(20.0),
+                      padding: EdgeInsets.all(isWeb ? 24.0 : 20.0),
                       child: Column(
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Large Rating Display
-                              Column(
-                                children: [
-                                  Text(
-                                    _averageRating.toStringAsFixed(1),
-                                    style: const TextStyle(
-                                      fontSize: 52,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF2C3E50),
+                          isWeb
+                              ? Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Large Rating Display
+                                    Column(
+                                      children: [
+                                        Text(
+                                          _averageRating.toStringAsFixed(1),
+                                          style: const TextStyle(
+                                            fontSize: 52,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF2C3E50),
+                                          ),
+                                        ),
+                                        Row(
+                                          children: List.generate(5, (index) {
+                                            return Icon(
+                                              index < _averageRating.floor()
+                                                  ? Icons.star
+                                                  : (index < _averageRating
+                                                      ? Icons.star_half
+                                                      : Icons.star_border),
+                                              color: Colors.amber,
+                                              size: 22,
+                                            );
+                                          }),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          '$_totalReviews ${_totalReviews == 1 ? 'review' : 'reviews'}',
+                                          style: TextStyle(
+                                            color: Colors.grey.shade600,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                  Row(
-                                    children: List.generate(5, (index) {
-                                      return Icon(
-                                        index < _averageRating.floor()
-                                            ? Icons.star
-                                            : (index < _averageRating
-                                                ? Icons.star_half
-                                                : Icons.star_border),
-                                        color: Colors.amber,
-                                        size: 22,
-                                      );
-                                    }),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '$_totalReviews ${_totalReviews == 1 ? 'review' : 'reviews'}',
-                                    style: TextStyle(
-                                      color: Colors.grey.shade600,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(width: 32),
-                              
-                              // Rating Distribution
-                              Expanded(
-                                child: Column(
-                                  children: List.generate(5, (index) {
-                                    final starCount = 5 - index;
-                                    final count = _reviews.where((r) => r['rating'] == starCount).length;
-                                    final percentage = _totalReviews > 0 ? count / _totalReviews : 0.0;
+                                    const SizedBox(width: 48),
                                     
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 3),
-                                      child: Row(
-                                        children: [
-                                          Text(
-                                            '$starCount',
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
+                                    // Rating Distribution
+                                    Expanded(
+                                      child: Column(
+                                        children: List.generate(5, (index) {
+                                          final starCount = 5 - index;
+                                          final count = _reviews.where((r) => r['rating'] == starCount).length;
+                                          final percentage = _totalReviews > 0 ? count / _totalReviews : 0.0;
+                                          
+                                          return Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 3),
+                                            child: Row(
+                                              children: [
+                                                Text(
+                                                  '$starCount',
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                const Icon(Icons.star, size: 14, color: Colors.amber),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: ClipRRect(
+                                                    borderRadius: BorderRadius.circular(4),
+                                                    child: LinearProgressIndicator(
+                                                      value: percentage,
+                                                      minHeight: 8,
+                                                      backgroundColor: Colors.grey.shade200,
+                                                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                SizedBox(
+                                                  width: 24,
+                                                  child: Text(
+                                                    count.toString(),
+                                                    textAlign: TextAlign.right,
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      color: Colors.grey.shade600,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          const Icon(Icons.star, size: 14, color: Colors.amber),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: ClipRRect(
-                                              borderRadius: BorderRadius.circular(4),
-                                              child: LinearProgressIndicator(
-                                                value: percentage,
-                                                minHeight: 8,
-                                                backgroundColor: Colors.grey.shade200,
-                                                valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          SizedBox(
-                                            width: 24,
-                                            child: Text(
-                                              count.toString(),
-                                              textAlign: TextAlign.right,
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                color: Colors.grey.shade600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                          );
+                                        }),
                                       ),
-                                    );
-                                  }),
+                                    ),
+                                  ],
+                                )
+                              : Column(
+                                  children: [
+                                    // Large Rating Display
+                                    Column(
+                                      children: [
+                                        Text(
+                                          _averageRating.toStringAsFixed(1),
+                                          style: const TextStyle(
+                                            fontSize: 52,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF2C3E50),
+                                          ),
+                                        ),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: List.generate(5, (index) {
+                                            return Icon(
+                                              index < _averageRating.floor()
+                                                  ? Icons.star
+                                                  : (index < _averageRating
+                                                      ? Icons.star_half
+                                                      : Icons.star_border),
+                                              color: Colors.amber,
+                                              size: 22,
+                                            );
+                                          }),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          '$_totalReviews ${_totalReviews == 1 ? 'review' : 'reviews'}',
+                                          style: TextStyle(
+                                            color: Colors.grey.shade600,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 24),
+                                    
+                                    // Rating Distribution
+                                    Column(
+                                      children: List.generate(5, (index) {
+                                        final starCount = 5 - index;
+                                        final count = _reviews.where((r) => r['rating'] == starCount).length;
+                                        final percentage = _totalReviews > 0 ? count / _totalReviews : 0.0;
+                                        
+                                        return Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 3),
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                '$starCount',
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              const Icon(Icons.star, size: 14, color: Colors.amber),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: ClipRRect(
+                                                  borderRadius: BorderRadius.circular(4),
+                                                  child: LinearProgressIndicator(
+                                                    value: percentage,
+                                                    minHeight: 8,
+                                                    backgroundColor: Colors.grey.shade200,
+                                                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              SizedBox(
+                                                width: 24,
+                                                child: Text(
+                                                  count.toString(),
+                                                  textAlign: TextAlign.right,
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    color: Colors.grey.shade600,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
                           const SizedBox(height: 20),
                           
                           // Write Review Button
@@ -861,25 +1001,13 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
                   const SizedBox(height: 24),
                   
                   // Reviews List
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'User Reviews',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey.shade800,
-                        ),
-                      ),
-                      if (_totalReviews > 3)
-                        TextButton(
-                          onPressed: () {
-                            // Show all reviews in a new screen
-                          },
-                          child: const Text('See all'),
-                        ),
-                    ],
+                  Text(
+                    'User Reviews',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey.shade800,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   
@@ -929,19 +1057,63 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
                               ),
                             )
                           : Column(
-                              children: _reviews.take(3).map((review) {
-                                return _buildReviewCard(review);
-                              }).toList(),
+                              children: [
+                                ..._reviews.map((review) => _buildReviewCard(review)).toList(),
+                                
+                                // Load More Button
+                                if (_hasMoreReviews) ...[
+                                  const SizedBox(height: 16),
+                                  Center(
+                                    child: _isLoadingMore
+                                        ? const Padding(
+                                            padding: EdgeInsets.all(16.0),
+                                            child: CircularProgressIndicator(),
+                                          )
+                                        : OutlinedButton.icon(
+                                            onPressed: _loadMoreReviews,
+                                            icon: const Icon(Icons.expand_more),
+                                            label: Text(
+                                              'Load More Reviews (${_totalReviews - _reviews.length} remaining)',
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 24,
+                                                vertical: 12,
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                ],
+                                
+                                // End of reviews indicator
+                                if (!_hasMoreReviews && _reviews.isNotEmpty) ...[
+                                  const SizedBox(height: 16),
+                                  Center(
+                                    child: Text(
+                                      'You\'ve reached the end of reviews',
+                                      style: TextStyle(
+                                        color: Colors.grey.shade500,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                   const SizedBox(height: 24),
                 ],
               ),
             ),
+            ),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
+}
 
   Widget _buildReviewCard(dynamic review) {
     final rating = review['rating'] ?? 0;

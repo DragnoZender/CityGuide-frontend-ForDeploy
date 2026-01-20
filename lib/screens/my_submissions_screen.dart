@@ -29,11 +29,24 @@ class _MySubmissionsScreenState extends State<MySubmissionsScreen> {
 
     try {
       final data = await _apiService.getMySubmissions();
-      setState(() {
-        _submissions = data.map((json) => PlaceSubmission.fromJson(json)).toList();
-        _isLoading = false;
-      });
+      
+      // Handle the response properly
+      if (data is List) {
+        setState(() {
+          _submissions = data.map((json) {
+            if (json is Map<String, dynamic>) {
+              return PlaceSubmission.fromJson(json);
+            } else {
+              throw Exception('Invalid data format');
+            }
+          }).toList();
+          _isLoading = false;
+        });
+      } else {
+        throw Exception('Expected a list of submissions');
+      }
     } catch (e) {
+      print('Error loading submissions: $e');
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -65,6 +78,168 @@ class _MySubmissionsScreenState extends State<MySubmissionsScreen> {
       default:
         return Icons.help;
     }
+  }
+
+  Widget _buildSubmissionCard(PlaceSubmission submission) {
+    return Card(
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header with status
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _getStatusColor(submission.status).withOpacity(0.1),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _getStatusIcon(submission.status),
+                  color: _getStatusColor(submission.status),
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    submission.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Status badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _getStatusColor(submission.status).withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      submission.statusDisplay,
+                      style: TextStyle(
+                        color: _getStatusColor(submission.status),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  // Category and City chips
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Chip(
+                        avatar: const Icon(Icons.category, size: 14),
+                        label: Text(
+                          submission.category,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        backgroundColor: Colors.purple.shade50,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: EdgeInsets.zero,
+                      ),
+                      Chip(
+                        avatar: const Icon(Icons.location_city, size: 14),
+                        label: Text(
+                          submission.city,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        backgroundColor: Colors.blue.shade50,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  // Description
+                  Text(
+                    submission.description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                  
+                  // Admin Notes
+                  if (submission.adminNotes != null && submission.adminNotes!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.blue.shade200),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.admin_panel_settings, size: 14, color: Colors.blue.shade700),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Admin: ${submission.adminNotes}',
+                              style: const TextStyle(fontSize: 11),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  
+                  const SizedBox(height: 12),
+                  // Submitted date
+                  Row(
+                    children: [
+                      Icon(Icons.access_time, size: 12, color: Colors.grey.shade600),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Submitted: ${submission.createdAt.toString().split('.')[0]}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -106,109 +281,44 @@ class _MySubmissionsScreenState extends State<MySubmissionsScreen> {
                     )
                   : RefreshIndicator(
                       onRefresh: _loadSubmissions,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _submissions.length,
-                        itemBuilder: (context, index) {
-                          final submission = _submissions[index];
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 16),
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          submission.name,
-                                          style: const TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _getStatusColor(submission.status).withOpacity(0.2),
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              _getStatusIcon(submission.status),
-                                              size: 16,
-                                              color: _getStatusColor(submission.status),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              submission.statusDisplay,
-                                              style: TextStyle(
-                                                color: _getStatusColor(submission.status),
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final screenWidth = constraints.maxWidth;
+                          final isWideScreen = screenWidth > 900;
+                          final isMediumScreen = screenWidth > 600 && screenWidth <= 900;
+
+                          if (isWideScreen || isMediumScreen) {
+                            // Grid layout for web
+                            return Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 1400),
+                                child: GridView.builder(
+                                  padding: EdgeInsets.all(isWideScreen ? 32 : 24),
+                                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: isWideScreen ? 3 : 2,
+                                    crossAxisSpacing: 20,
+                                    mainAxisSpacing: 20,
+                                    childAspectRatio: isWideScreen ? 1.3 : 1.1,
                                   ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.category, size: 16, color: Colors.grey),
-                                      const SizedBox(width: 4),
-                                      Text(submission.category),
-                                      const SizedBox(width: 16),
-                                      const Icon(Icons.location_city, size: 16, color: Colors.grey),
-                                      const SizedBox(width: 4),
-                                      Text(submission.city),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    submission.description,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.grey),
-                                  ),
-                                  if (submission.adminNotes != null && submission.adminNotes!.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: Colors.blue.shade50,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(Icons.admin_panel_settings, size: 16, color: Colors.blue),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              'Admin: ${submission.adminNotes}',
-                                              style: const TextStyle(fontSize: 12),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Submitted: ${submission.createdAt.toString().split('.')[0]}',
-                                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                                  ),
-                                ],
+                                  itemCount: _submissions.length,
+                                  itemBuilder: (context, index) {
+                                    final submission = _submissions[index];
+                                    return _buildSubmissionCard(submission);
+                                  },
+                                ),
                               ),
-                            ),
-                          );
+                            );
+                          } else {
+                            // List layout for mobile
+                            return ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _submissions.length,
+                              itemBuilder: (context, index) {
+                                final submission = _submissions[index];
+                                return _buildSubmissionCard(submission);
+                              },
+                            );
+                          }
                         },
                       ),
                     ),

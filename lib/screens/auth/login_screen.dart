@@ -25,22 +25,26 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 1000),
       vsync: this,
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    _fadeAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeInOut,
     );
 
-    _slideAnimation =
-        Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _animationController,
-            curve: Curves.easeOutCubic,
-          ),
-        );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.15),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
 
     _animationController.forward();
   }
@@ -62,23 +66,43 @@ class _LoginScreenState extends State<LoginScreen>
         _passwordController.text,
       );
 
-      if (success && mounted) {
-        Navigator.of(context).pushReplacement(
-          PageRouteBuilder(
-            pageBuilder: (context, animation, secondaryAnimation) =>
-                const CitiesScreen(),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(1.0, 0.0),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  );
+      if (mounted) {
+        if (success) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const CitiesScreen()),
+          );
+        } else {
+          // Show error message to user
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: Colors.white),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      authProvider.error ?? 'Login failed. Please try again.',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: Colors.red.shade600,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              duration: const Duration(seconds: 4),
+              action: SnackBarAction(
+                label: 'Dismiss',
+                textColor: Colors.white,
+                onPressed: () {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
                 },
-          ),
-        );
+              ),
+            ),
+          );
+        }
       }
     }
   }
@@ -87,6 +111,8 @@ class _LoginScreenState extends State<LoginScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -94,22 +120,22 @@ class _LoginScreenState extends State<LoginScreen>
             colors: [Color(0xFF2196F3), Color(0xFF21CBF3)],
           ),
         ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: SlideTransition(
-                  position: _slideAnimation,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: SlideTransition(
+                position: _slideAnimation,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
                   child: Card(
-                    elevation: 16,
-                    shadowColor: Colors.black26,
+                    elevation: 18,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(32.0),
+                      padding: const EdgeInsets.all(32),
                       child: Form(
                         key: _formKey,
                         child: Column(
@@ -123,52 +149,57 @@ class _LoginScreenState extends State<LoginScreen>
                               ),
                               child: const Icon(
                                 Icons.location_city,
-                                size: 48,
+                                size: 44,
                                 color: Color(0xFF2196F3),
                               ),
                             ),
                             const SizedBox(height: 24),
                             const Text(
-                              'Welcome Back!',
+                              'Welcome Back',
                               style: TextStyle(
-                                fontSize: 28,
+                                fontSize: 26,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF2196F3),
                               ),
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Sign in to continue exploring',
+                              'Sign in to continue',
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: 15,
                                 color: Colors.grey.shade600,
                               ),
                             ),
                             const SizedBox(height: 32),
+
+                            /// Email
                             TextFormField(
                               controller: _emailController,
-                              keyboardType: TextInputType.emailAddress,
                               decoration: const InputDecoration(
                                 labelText: 'Email',
                                 prefixIcon: Icon(Icons.email_outlined),
+                                border: OutlineInputBorder(),
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return 'Please enter your email';
+                                  return 'Enter your email';
                                 }
                                 if (!value.contains('@')) {
-                                  return 'Please enter a valid email';
+                                  return 'Enter a valid email';
                                 }
                                 return null;
                               },
                             ),
                             const SizedBox(height: 20),
+
+                            /// Password
                             TextFormField(
                               controller: _passwordController,
                               obscureText: _obscurePassword,
                               decoration: InputDecoration(
                                 labelText: 'Password',
-                                prefixIcon: const Icon(Icons.lock_outline),
+                                prefixIcon:
+                                    const Icon(Icons.lock_outline),
+                                border: const OutlineInputBorder(),
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     _obscurePassword
@@ -184,60 +215,36 @@ class _LoginScreenState extends State<LoginScreen>
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return 'Please enter your password';
+                                  return 'Enter your password';
                                 }
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 32),
-                            Consumer<AuthProvider>(
-                              builder: (context, authProvider, child) {
-                                if (authProvider.error != null) {
-                                  WidgetsBinding.instance.addPostFrameCallback((
-                                    _,
-                                  ) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            authProvider.error ??
-                                                'An error occurred',
-                                          ),
-                                          backgroundColor: Colors.red,
-                                          behavior: SnackBarBehavior.floating,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                      authProvider.clearError();
-                                    }
-                                  });
-                                }
+                            const SizedBox(height: 28),
 
+                            /// Login Button
+                            Consumer<AuthProvider>(
+                              builder: (context, auth, _) {
                                 return SizedBox(
                                   width: double.infinity,
-                                  height: 56,
+                                  height: 52,
                                   child: ElevatedButton(
-                                    onPressed: authProvider.isLoading
-                                        ? null
-                                        : _login,
+                                    onPressed:
+                                        auth.isLoading ? null : _login,
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2196F3),
-                                      foregroundColor: Colors.white,
+                                      backgroundColor:
+                                          const Color(0xFF2196F3),
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
+                                        borderRadius:
+                                            BorderRadius.circular(14),
                                       ),
                                     ),
-                                    child: authProvider.isLoading
+                                    child: auth.isLoading
                                         ? const SizedBox(
-                                            height: 20,
-                                            width: 16,
-                                            child: CircularProgressIndicator(
+                                            height: 22,
+                                            width: 22,
+                                            child:
+                                                CircularProgressIndicator(
                                               color: Colors.white,
                                               strokeWidth: 2,
                                             ),
@@ -253,39 +260,24 @@ class _LoginScreenState extends State<LoginScreen>
                                 );
                               },
                             ),
+
                             const SizedBox(height: 24),
-                            Wrap(
-                              alignment: WrapAlignment.center,
+
+                            /// Register
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
                                   "Don't have an account? ",
-                                  style: TextStyle(color: Colors.grey.shade600),
+                                  style: TextStyle(
+                                      color: Colors.grey.shade600),
                                 ),
                                 TextButton(
                                   onPressed: () {
                                     Navigator.of(context).push(
-                                      PageRouteBuilder(
-                                        pageBuilder:
-                                            (
-                                              context,
-                                              animation,
-                                              secondaryAnimation,
-                                            ) => const RegisterScreen(),
-                                        transitionsBuilder:
-                                            (
-                                              context,
-                                              animation,
-                                              secondaryAnimation,
-                                              child,
-                                            ) {
-                                              return SlideTransition(
-                                                position: Tween<Offset>(
-                                                  begin: const Offset(1.0, 0.0),
-                                                  end: Offset.zero,
-                                                ).animate(animation),
-                                                child: child,
-                                              );
-                                            },
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const RegisterScreen(),
                                       ),
                                     );
                                   },

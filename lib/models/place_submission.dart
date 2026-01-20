@@ -13,6 +13,7 @@ class PlaceSubmission {
   final String? adminNotes;
   final DateTime createdAt;
   final DateTime? reviewedAt;
+  final Map<String, dynamic>? submittedBy; // Owner/submitter information
 
   PlaceSubmission({
     required this.id,
@@ -29,9 +30,21 @@ class PlaceSubmission {
     this.adminNotes,
     required this.createdAt,
     this.reviewedAt,
+    this.submittedBy,
   });
 
   factory PlaceSubmission.fromJson(Map<String, dynamic> json) {
+    // Handle submittedBy field - it can be either a String (ID) or a Map (populated object)
+    Map<String, dynamic>? submittedByData;
+    if (json['submittedBy'] != null) {
+      if (json['submittedBy'] is Map<String, dynamic>) {
+        submittedByData = json['submittedBy'] as Map<String, dynamic>;
+      } else if (json['submittedBy'] is String) {
+        // If it's just an ID string, create a minimal map
+        submittedByData = {'_id': json['submittedBy']};
+      }
+    }
+    
     return PlaceSubmission(
       id: json['_id'] ?? '',
       name: json['name'] ?? '',
@@ -47,6 +60,7 @@ class PlaceSubmission {
       adminNotes: json['adminNotes'],
       createdAt: DateTime.parse(json['createdAt'] ?? DateTime.now().toIso8601String()),
       reviewedAt: json['reviewedAt'] != null ? DateTime.parse(json['reviewedAt']) : null,
+      submittedBy: submittedByData,
     );
   }
 
